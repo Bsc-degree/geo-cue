@@ -102,3 +102,6 @@ Open http://localhost:5173. The server's CORS policy allows this origin with cre
 ## Author
 
 **Noam Lavi** · [GitHub](https://github.com/nlnl03)
+
+
+**Nadav Meir** · [GitHub](https://github.com/nadavxmeir)
