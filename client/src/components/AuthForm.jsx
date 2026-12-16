@@ -77,14 +77,18 @@ export default function AuthPage() {
     const endpoint = isLogin ? `${API_URL}/login` : `${API_URL}/register`;
 
     try {
+      const loginPayload = {
+        email: formData.email,
+        password: formData.password,
+      };
+      const registerPayload = { ...loginPayload, username: formData.username };
+      console.log(registerPayload);
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          username: formData.username,
-          email: formData.email,
-          password: formData.password,
-        }),
+        body: isLogin
+          ? JSON.stringify(loginPayload)
+          : JSON.stringify(registerPayload),
       });
 
       const data = await res.json();

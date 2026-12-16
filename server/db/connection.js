@@ -18,5 +18,13 @@ const db = client.db("geo_cue");
 await db
   .collection("users")
   .createIndexes([{ key: { email: 1 }, unique: true }]);
-
+await db
+  .collection("sessions")
+  .createIndexes([
+    {
+      key: { joinCode: 1 },
+      unique: true,
+      partialFilterExpression: { status: "active" },
+    },
+  ]);
 export default db;

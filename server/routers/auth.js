@@ -2,7 +2,6 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import db from "../db/connection.js";
-import authMiddleware from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 const usersCollection = db.collection("users");
@@ -32,6 +31,8 @@ router.post("/register", async (req, res) => {
       username,
       email,
       password: hashedPassword,
+      role: "user",
+      status: "active",
       createdAt: new Date(),
     });
 
@@ -67,6 +68,9 @@ router.post("/login", async (req, res) => {
     if (!isMatch) {
       return res.status(401).json({ message: "מייל או סיסמה שגויים" });
     }
+    if (user.status === "blocked") {
+      return res.status(403).json({ message: "החשבון חסום" });
+    }
 
     const userPayload = {
       userId: user._id.toString(),
@@ -94,11 +98,6 @@ router.post("/logout", (req, res) => {
     sameSite: "lax",
   });
   res.json({ message: "התנתקת בהצלחה" });
-});
-
-// --- נתיב מוגן (Profile) ---
-router.get("/profile", authMiddleware, (req, res) => {
-  res.json({ message: "Access granted!", user: req.user });
 });
 
 export default router;
