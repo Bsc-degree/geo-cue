@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 
 const API_URL = "http://localhost:5050/api/auth";
+const USER_API_URL = "http://localhost:5050/api/user";
 
 export default function AuthPage() {
   const [user, setUser] = useState(null);
@@ -20,21 +21,14 @@ export default function AuthPage() {
   });
 
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) {
-      setCheckingAuth(false);
-      return;
-    }
-
-    fetch(`${API_URL}/profile`, {
-      headers: { Authorization: `Bearer ${token}` },
-    })
+    // הטוקן יושב ב-cookie מסוג httpOnly, הדפדפן שולח אותו לבד
+    fetch(`${USER_API_URL}/me`, { credentials: "include" })
       .then((res) => {
-        if (!res.ok) throw new Error("Invalid token");
+        if (!res.ok) throw new Error("Not logged in");
         return res.json();
       })
       .then((data) => setUser(data.user))
-      .catch(() => localStorage.removeItem("token"))
+      .catch(() => setUser(null))
       .finally(() => setCheckingAuth(false));
   }, []);
 
@@ -82,10 +76,10 @@ export default function AuthPage() {
         password: formData.password,
       };
       const registerPayload = { ...loginPayload, username: formData.username };
-      console.log(registerPayload);
       const res = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: isLogin
           ? JSON.stringify(loginPayload)
           : JSON.stringify(registerPayload),
@@ -96,13 +90,12 @@ export default function AuthPage() {
         throw new Error(data.message || "Authentication failed");
       }
 
-      localStorage.setItem("token", data.token);
       setUser(data.user);
       setProtectedMsg("");
     } catch (err) {
       setError(
         err.message === "Failed to fetch"
-          ? "Cannot reach server. Make sure server.js is running on port 5000."
+          ? "Cannot reach server. Make sure server.js is running on port 5050."
           : err.message,
       );
     } finally {
@@ -110,8 +103,15 @@ export default function AuthPage() {
     }
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("token");
+  const handleLogout = async () => {
+    try {
+      await fetch(`${API_URL}/logout`, {
+        method: "POST",
+        credentials: "include",
+      });
+    } catch {
+      // גם אם השרת לא זמין, מנקים את המצב בצד הלקוח
+    }
     setUser(null);
     setProtectedMsg("");
     setFormData({
@@ -124,10 +124,9 @@ export default function AuthPage() {
   };
 
   const testProtectedRoute = async () => {
-    const token = localStorage.getItem("token");
     try {
-      const res = await fetch(`${API_URL}/profile`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await fetch(`${USER_API_URL}/me`, {
+        credentials: "include",
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.message);
@@ -169,10 +168,10 @@ export default function AuthPage() {
           <div className="mt-6 space-y-4">
             <div className="rounded-xl bg-slate-50 border border-slate-200/70 p-4">
               <p className="text-xs font-medium text-slate-500 uppercase tracking-wider mb-1">
-                Active JWT Token (stored in localStorage)
+                Session
               </p>
-              <p className="text-xs font-mono text-slate-700 break-all line-clamp-2">
-                {localStorage.getItem("token")}
+              <p className="text-xs text-slate-700">
+                JWT stored in an httpOnly cookie · role: {user.role}
               </p>
             </div>
 
@@ -187,7 +186,7 @@ export default function AuthPage() {
               onClick={testProtectedRoute}
               className="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50 transition cursor-pointer"
             >
-              Test Protected Route (/api/profile)
+              Test Protected Route (/api/user/me)
             </button>
 
             <button
