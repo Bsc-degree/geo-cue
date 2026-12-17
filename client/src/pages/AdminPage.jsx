@@ -1,15 +1,8 @@
 import { useSearchParams } from "react-router-dom";
-import OverviewSection from "../components/admin/OverviewSection";
 import UsersSection from "../components/admin/UsersSection";
 import AuditSection from "../components/admin/AuditSection";
 
 const SECTIONS = [
-  {
-    id: "overview",
-    label: "סקירה כללית",
-    icon: "📊",
-    Component: OverviewSection,
-  },
   { id: "users", label: "משתמשים", icon: "👥", Component: UsersSection },
   { id: "audit", label: "יומן פעולות", icon: "📜", Component: AuditSection },
 ];

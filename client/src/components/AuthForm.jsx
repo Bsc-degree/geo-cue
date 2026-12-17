@@ -78,7 +78,9 @@ export default function AuthForm() {
           {isLogin ? "התחברות לחשבון" : "יצירת חשבון"}
         </h2>
         <p className="mt-1.5 text-center text-sm text-slate-500">
-          {isLogin ? "ברוכים השבים! הזינו את הפרטים שלכם." : "זה לוקח פחות מדקה."}
+          {isLogin
+            ? "ברוכים השבים! הזינו את הפרטים שלכם."
+            : "זה לוקח פחות מדקה."}
         </p>
       </div>
 
@@ -93,7 +95,10 @@ export default function AuthForm() {
           <form onSubmit={handleSubmit} className="space-y-4">
             {!isLogin && (
               <div>
-                <label htmlFor="username" className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label
+                  htmlFor="username"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
                   שם תצוגה
                 </label>
                 <input
@@ -110,7 +115,10 @@ export default function AuthForm() {
             )}
 
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label
+                htmlFor="email"
+                className="block text-sm font-medium text-slate-700 mb-1.5"
+              >
                 אימייל
               </label>
               <input
@@ -128,7 +136,10 @@ export default function AuthForm() {
             </div>
 
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-slate-700 mb-1.5">
+              <label
+                htmlFor="password"
+                className="block text-sm font-medium text-slate-700 mb-1.5"
+              >
                 סיסמה
               </label>
               <div className="relative">
@@ -155,7 +166,10 @@ export default function AuthForm() {
 
             {!isLogin && (
               <div>
-                <label htmlFor="confirmPassword" className="block text-sm font-medium text-slate-700 mb-1.5">
+                <label
+                  htmlFor="confirmPassword"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
                   אימות סיסמה
                 </label>
                 <input
