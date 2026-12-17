@@ -1,18 +1,3 @@
-// ============================================================
-// /api/admin — רמה 3: מנהלי מערכת בלבד
-// requireAuth + requireAdmin על כל הקובץ, וכל פעולה נרשמת ב-auditLog.
-//
-//   GET   /stats                       נתונים לסקירה הכללית
-//   GET   /users?q=&role=&status=      חיפוש משתמשים (בלי סיסמאות)
-//   PATCH /users/:id/status            חסימה / שחרור  { status: "active"|"blocked" }
-//   PATCH /users/:id/role              שינוי תפקיד    { role: "user"|"admin" }
-//   GET   /games?filter=reported|hidden|all
-//   PATCH /games/:id/visibility        הסתרה / שחזור  { hidden: bool }
-//   POST  /games/:id/reports/dismiss   סגירת הדיווחים על משחק
-//   GET   /sessions                    הפעלות פעילות
-//   POST  /sessions/:id/stop           עצירת חירום
-//   GET   /audit?action=               יומן פעולות
-// ============================================================
 import express from "express";
 import { ObjectId } from "mongodb";
 import db from "../db/connection.js";
@@ -33,7 +18,6 @@ const auditLogCollection = db.collection("auditLog");
 const toId = (value) => (ObjectId.isValid(value) ? new ObjectId(value) : null);
 const escapeRegex = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-// ---------- סקירה כללית ----------
 adminRouter.get("/stats", async (req, res, next) => {
   try {
     const [
@@ -55,7 +39,7 @@ adminRouter.get("/stats", async (req, res, next) => {
         "verification.status": { $in: ["pending", "manual_review"] },
       }),
       reportsCollection.countDocuments({ status: "open" }),
-      // שיעור השלמה: משתתפים שסיימו את כל התחנות מתוך כל המשתתפים
+
       participantsCollection
         .aggregate([
           {
@@ -110,7 +94,6 @@ adminRouter.get("/stats", async (req, res, next) => {
   }
 });
 
-// ---------- משתמשים ----------
 adminRouter.get("/users", async (req, res, next) => {
   try {
     const filter = {};
@@ -123,7 +106,8 @@ adminRouter.get("/users", async (req, res, next) => {
       filter.role = req.query.role === "user" ? { $ne: "admin" } : "admin";
     }
     if (["active", "blocked"].includes(req.query.status)) {
-      filter.status = req.query.status === "active" ? { $ne: "blocked" } : "blocked";
+      filter.status =
+        req.query.status === "active" ? { $ne: "blocked" } : "blocked";
     }
 
     const users = await usersCollection
@@ -170,23 +154,33 @@ adminRouter.patch("/users/:id/status", async (req, res, next) => {
       return res.status(400).json({ message: "אי אפשר לחסום את עצמך" });
     }
 
-    const result = await usersCollection.updateOne({ _id: userId }, { $set: { status } });
+    const result = await usersCollection.updateOne(
+      { _id: userId },
+      { $set: { status } },
+    );
     if (result.matchedCount === 0) {
       return res.status(404).json({ message: "המשתמש לא נמצא" });
     }
 
     let stoppedSessions = 0;
     if (status === "blocked") {
-      // חסימה עוצרת גם את ההפעלות הפעילות של המשחקים שלו
       const r = await sessionsCollection.updateMany(
         { ownerId: userId, status: "active" },
-        { $set: { status: "ended", endedAt: new Date(), stoppedByAdmin: true } },
+        {
+          $set: { status: "ended", endedAt: new Date(), stoppedByAdmin: true },
+        },
       );
       stoppedSessions = r.modifiedCount;
     }
-    await audit(req, `user.${status === "blocked" ? "block" : "unblock"}`, "user", userId, {
-      stoppedSessions,
-    });
+    await audit(
+      req,
+      `user.${status === "blocked" ? "block" : "unblock"}`,
+      "user",
+      userId,
+      {
+        stoppedSessions,
+      },
+    );
     res.json({
       message: status === "blocked" ? "המשתמש נחסם" : "החסימה הוסרה",
       stoppedSessions,
@@ -204,10 +198,15 @@ adminRouter.patch("/users/:id/role", async (req, res, next) => {
       return res.status(400).json({ message: "בקשה לא תקינה" });
     }
     if (userId.toString() === req.user.userId) {
-      return res.status(400).json({ message: "אי אפשר לשנות את התפקיד של עצמך" });
+      return res
+        .status(400)
+        .json({ message: "אי אפשר לשנות את התפקיד של עצמך" });
     }
 
-    const result = await usersCollection.updateOne({ _id: userId }, { $set: { role } });
+    const result = await usersCollection.updateOne(
+      { _id: userId },
+      { $set: { role } },
+    );
     if (result.matchedCount === 0) {
       return res.status(404).json({ message: "המשתמש לא נמצא" });
     }
@@ -218,8 +217,6 @@ adminRouter.patch("/users/:id/role", async (req, res, next) => {
   }
 });
 
-// ---------- תוכן ----------
-// מנהל יכול להסתיר או לשחזר משחק, אבל לא לערוך את התוכן שלו.
 adminRouter.get("/games", async (req, res, next) => {
   try {
     const filter = req.query.filter ?? "reported";
@@ -240,7 +237,10 @@ adminRouter.get("/games", async (req, res, next) => {
       {
         $addFields: {
           openReports: {
-            $filter: { input: "$reports", cond: { $eq: ["$$this.status", "open"] } },
+            $filter: {
+              input: "$reports",
+              cond: { $eq: ["$$this.status", "open"] },
+            },
           },
         },
       },
@@ -290,28 +290,34 @@ adminRouter.patch("/games/:id/visibility", async (req, res, next) => {
 
     const hidden = Boolean(req.body.hidden);
     const result = await gamesCollection.updateOne(
-      // משחזרים רק משחק שהוסתר, כדי לא להפוך טיוטה למשחק שפורסם
       hidden
         ? { _id: gameId, status: { $ne: "draft" } }
         : { _id: gameId, status: "hidden_by_admin" },
       { $set: { status: hidden ? "hidden_by_admin" : "published" } },
     );
     if (result.matchedCount === 0) {
-      return res.status(404).json({ message: "המשחק לא נמצא או שכבר במצב הזה" });
+      return res
+        .status(404)
+        .json({ message: "המשחק לא נמצא או שכבר במצב הזה" });
     }
 
     let stoppedSessions = 0;
     if (hidden) {
       const r = await sessionsCollection.updateMany(
         { gameId, status: "active" },
-        { $set: { status: "ended", endedAt: new Date(), stoppedByAdmin: true } },
+        {
+          $set: { status: "ended", endedAt: new Date(), stoppedByAdmin: true },
+        },
       );
       stoppedSessions = r.modifiedCount;
     }
     await audit(req, hidden ? "game.hide" : "game.restore", "game", gameId, {
       stoppedSessions,
     });
-    res.json({ message: hidden ? "המשחק הוסתר" : "המשחק שוחזר", stoppedSessions });
+    res.json({
+      message: hidden ? "המשחק הוסתר" : "המשחק שוחזר",
+      stoppedSessions,
+    });
   } catch (err) {
     next(err);
   }
@@ -323,25 +329,46 @@ adminRouter.post("/games/:id/reports/dismiss", async (req, res, next) => {
     if (!gameId) return res.status(400).json({ message: "מזהה לא תקין" });
     const r = await reportsCollection.updateMany(
       { gameId, status: "open" },
-      { $set: { status: "dismissed", handledBy: new ObjectId(req.user.userId), handledAt: new Date() } },
+      {
+        $set: {
+          status: "dismissed",
+          handledBy: new ObjectId(req.user.userId),
+          handledAt: new Date(),
+        },
+      },
     );
-    await audit(req, "game.reports_dismiss", "game", gameId, { count: r.modifiedCount });
+    await audit(req, "game.reports_dismiss", "game", gameId, {
+      count: r.modifiedCount,
+    });
     res.json({ message: "הדיווחים נסגרו", count: r.modifiedCount });
   } catch (err) {
     next(err);
   }
 });
 
-// ---------- הפעלות ----------
 adminRouter.get("/sessions", async (req, res, next) => {
   try {
     const sessions = await sessionsCollection
       .aggregate([
         { $match: { status: "active" } },
         { $sort: { startedAt: -1 } },
-        { $lookup: { from: "games", localField: "gameId", foreignField: "_id", as: "game" } },
+        {
+          $lookup: {
+            from: "games",
+            localField: "gameId",
+            foreignField: "_id",
+            as: "game",
+          },
+        },
         { $unwind: { path: "$game", preserveNullAndEmptyArrays: true } },
-        { $lookup: { from: "users", localField: "ownerId", foreignField: "_id", as: "owner" } },
+        {
+          $lookup: {
+            from: "users",
+            localField: "ownerId",
+            foreignField: "_id",
+            as: "owner",
+          },
+        },
         { $unwind: { path: "$owner", preserveNullAndEmptyArrays: true } },
         {
           $lookup: {
@@ -380,7 +407,9 @@ adminRouter.post("/sessions/:id/stop", async (req, res, next) => {
       { $set: { status: "ended", endedAt: new Date(), stoppedByAdmin: true } },
     );
     if (result.matchedCount === 0) {
-      return res.status(404).json({ message: "ההפעלה לא נמצאה או שכבר הסתיימה" });
+      return res
+        .status(404)
+        .json({ message: "ההפעלה לא נמצאה או שכבר הסתיימה" });
     }
     await audit(req, "session.emergency_stop", "session", sessionId);
     res.json({ message: "ההפעלה נעצרה" });
@@ -389,7 +418,6 @@ adminRouter.post("/sessions/:id/stop", async (req, res, next) => {
   }
 });
 
-// ---------- יומן פעולות ----------
 adminRouter.get("/audit", async (req, res, next) => {
   try {
     const filter = {};

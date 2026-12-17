@@ -1,8 +1,3 @@
-// ============================================================
-// /api/games — רמה 1–2: יצירה (כל משתמש) ועבודה על המשחקים שלי
-// כרגע רק מה שדף הפרופיל צריך. ההרשאה של "יוצר" יושבת בשאילתה:
-// כל שאילתה כוללת { ownerId: me }.
-// ============================================================
 import express from "express";
 import { ObjectId } from "mongodb";
 import db from "../db/connection.js";
@@ -13,7 +8,6 @@ gamesRouter.use(authMiddleware.requireAuth);
 
 const gamesCollection = db.collection("games");
 
-// GET /api/games/mine — המשחקים שיצרתי, עם מספר ההפעלות והמשתתפים
 gamesRouter.get("/mine", async (req, res, next) => {
   try {
     const me = new ObjectId(req.user.userId);

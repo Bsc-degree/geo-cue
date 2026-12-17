@@ -7,15 +7,13 @@ const router = express.Router();
 const usersCollection = db.collection("users");
 const JWT_SECRET = process.env.JWT_SECRET;
 
-// הגדרות אחידות ל-Cookie (משמשות גם בשמירה וגם במחיקה)
 const cookieOptions = {
   httpOnly: true,
-  secure: process.env.NODE_ENV === "production", // ב-localhost זה false, ב-HTTPS זה true
+  secure: process.env.NODE_ENV === "production",
   sameSite: "lax",
-  maxAge: 24 * 60 * 60 * 1000, // 24 שעות
+  maxAge: 24 * 60 * 60 * 1000,
 };
 
-// --- הרשמה (Register) ---
 router.post("/register", async (req, res) => {
   try {
     const { username, email, password } = req.body;
@@ -55,7 +53,6 @@ router.post("/register", async (req, res) => {
   }
 });
 
-// --- התחברות (Login) ---
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -92,7 +89,6 @@ router.post("/login", async (req, res) => {
   }
 });
 
-// --- התנתקות (Logout) ---
 router.post("/logout", (req, res) => {
   res.clearCookie("token", {
     httpOnly: true,

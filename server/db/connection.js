@@ -9,22 +9,19 @@ try {
   console.log("Pinged your deployment. You successfully connected to MongoDB!");
 } catch (err) {
   console.error("Failed to connect to MongoDB:", err);
-  process.exit(1); // עוצר את השרת אם החיבור נכשל
+  process.exit(1);
 }
 
 const db = client.db("geo_cue");
 
-// מוודא שלא ניתן להירשם פעמיים עם אותו מייל
 await db
   .collection("users")
   .createIndexes([{ key: { email: 1 }, unique: true }]);
-await db
-  .collection("sessions")
-  .createIndexes([
-    {
-      key: { joinCode: 1 },
-      unique: true,
-      partialFilterExpression: { status: "active" },
-    },
-  ]);
+await db.collection("sessions").createIndexes([
+  {
+    key: { joinCode: 1 },
+    unique: true,
+    partialFilterExpression: { status: "active" },
+  },
+]);
 export default db;

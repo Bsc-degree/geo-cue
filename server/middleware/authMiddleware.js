@@ -4,7 +4,6 @@ import db from "../db/connection.js";
 
 const usersCollection = db.collection("users");
 
-// מחזיר את המשתמש מהמסד לפי ה-cookie, או null (לא מחובר / חסום / טוקן פג).
 async function loadUserFromToken(req) {
   let payload;
   try {
@@ -26,8 +25,6 @@ async function loadUserFromToken(req) {
   };
 }
 
-// לראוטים שפתוחים לכולם אבל מתנהגים אחרת למשתמש מחובר
-// (למשל הצטרפות למשחק: אורח או שחקן רשום). req.user יכול להיות null.
 async function optionalAuth(req, res, next) {
   try {
     req.user = await loadUserFromToken(req);
@@ -37,9 +34,6 @@ async function optionalAuth(req, res, next) {
   }
 }
 
-// רמה 1: משתמש מחובר. אחריו יש req.user = { userId, username, email, role }
-// קוראים את המשתמש מהמסד בכל בקשה (ולא רק מה-JWT), כדי שחסימה
-// או שינוי תפקיד ייכנסו לתוקף מיד ולא רק כשהטוקן פג.
 async function requireAuth(req, res, next) {
   let payload;
   try {
@@ -72,14 +66,12 @@ async function requireAuth(req, res, next) {
   }
 }
 
-// רמה 3: מנהל. תמיד בא אחרי requireAuth
 function requireAdmin(req, res, next) {
   if (req.user?.role !== "admin")
     return res.status(403).json({ message: "רק למנהלים" });
   next();
 }
 
-// רמה 0: אורח. טוקן משחק שמקבלים אחרי הצטרפות עם קוד
 function requirePlayer(req, res, next) {
   try {
     req.player = jwt.verify(req.cookies?.playToken, process.env.JWT_SECRET);

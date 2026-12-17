@@ -1,16 +1,3 @@
-// ============================================================
-// /api/user — רמה 1: החשבון שלי (כל משתמש מחובר)
-//
-//   GET    /me                      הפרופיל שלי (מהמסד, כולל role והסכמות)
-//   PATCH  /me                      עדכון שם תצוגה והסכמות
-//   PATCH  /me/password             שינוי סיסמה
-//   GET    /me/history              המשחקים ששיחקתי
-//   GET    /me/history/:participantId   פירוט משחק אחד + ההגשות שלי בו
-//   DELETE /me                      מחיקת החשבון וכל הנתונים שלי (N02)
-//   GET    /profile                 נשאר לתאימות לאחור
-//
-// כל שאילתה מסוננת לפי req.user.userId, אף פעם לא לפי מזהה שמגיע מהלקוח.
-// ============================================================
 import express from "express";
 import bcrypt from "bcryptjs";
 import { ObjectId } from "mongodb";
@@ -35,7 +22,6 @@ const clearCookieOptions = {
 
 const myId = (req) => new ObjectId(req.user.userId);
 
-// ---------- GET /me — הפרופיל שלי ----------
 userRouter.get("/me", async (req, res, next) => {
   try {
     const me = myId(req);
@@ -57,7 +43,7 @@ userRouter.get("/me", async (req, res, next) => {
           photos: user.consents?.photos ?? false,
         },
         createdAt: user.createdAt,
-        // הלשונית "המשחקים שיצרתי" מוצגת רק כשיש לפחות משחק אחד
+
         gamesCount,
       },
     });
@@ -66,9 +52,6 @@ userRouter.get("/me", async (req, res, next) => {
   }
 });
 
-// ---------- PATCH /me — שם תצוגה והסכמות ----------
-// body: { username?, consents?: { location?: bool, photos?: bool } }
-// אי אפשר לשנות כאן email, role או status.
 userRouter.patch("/me", async (req, res, next) => {
   try {
     const $set = {};
@@ -109,8 +92,6 @@ userRouter.patch("/me", async (req, res, next) => {
   }
 });
 
-// ---------- PATCH /me/password — שינוי סיסמה ----------
-// body: { currentPassword, newPassword }
 userRouter.patch("/me/password", async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
@@ -141,7 +122,6 @@ userRouter.patch("/me/password", async (req, res, next) => {
   }
 });
 
-// ---------- GET /me/history — המשחקים ששיחקתי ----------
 userRouter.get("/me/history", async (req, res, next) => {
   try {
     const history = await participantsCollection
@@ -200,13 +180,12 @@ userRouter.get("/me/history", async (req, res, next) => {
   }
 });
 
-// ---------- GET /me/history/:participantId — פירוט משחק אחד ----------
 userRouter.get("/me/history/:participantId", async (req, res, next) => {
   try {
     if (!ObjectId.isValid(req.params.participantId)) {
       return res.status(400).json({ message: "מזהה לא תקין" });
     }
-    // ההרשאה יושבת בשאילתה: רק השתתפות שהיא שלי
+
     const participant = await participantsCollection.findOne({
       _id: new ObjectId(req.params.participantId),
       userId: myId(req),
@@ -261,9 +240,6 @@ userRouter.get("/me/history/:participantId", async (req, res, next) => {
   }
 });
 
-// ---------- DELETE /me — מחיקת החשבון וכל הנתונים שלי (N02) ----------
-// body: { password } — אישור מחדש לפני פעולה שאי אפשר לבטל.
-// ב-MongoDB אין מפתחות זרים, ולכן מנקים כאן בקוד כל מה שקשור למשתמש.
 userRouter.delete("/me", async (req, res, next) => {
   try {
     const me = myId(req);
@@ -278,7 +254,6 @@ userRouter.delete("/me", async (req, res, next) => {
         .json({ message: "צריך להזין את הסיסמה כדי למחוק את החשבון" });
     }
 
-    // 1. מה ששיחקתי: ההשתתפויות וההגשות שלי במשחקים של אחרים
     const myParticipantIds = (
       await participantsCollection
         .find({ userId: me }, { projection: { _id: 1 } })
@@ -292,16 +267,12 @@ userRouter.delete("/me", async (req, res, next) => {
     });
     await participantsCollection.deleteMany({ userId: me });
 
-    // 2. מה שיצרתי: המשחקים שלי וכל ההפעלות, המשתתפים וההגשות בהם.
-    //    ownerId משוכפל בכל ה-collections, אז זו שאילתה אחת לכל אחד.
     await submissionsCollection.deleteMany({ ownerId: me });
     await participantsCollection.deleteMany({ ownerId: me });
     await sessionsCollection.deleteMany({ ownerId: me });
     await reportsCollection.deleteMany({ ownerId: me });
     await gamesCollection.deleteMany({ ownerId: me });
-    // TODO: למחוק גם את קבצי התמונות מהאחסון (imageRef) כשיהיה אחסון תמונות
 
-    // 3. המשתמש עצמו. את auditLog משאירים (אין בו נתונים אישיים מעבר למזהה).
     await usersCollection.deleteOne({ _id: me });
 
     res.clearCookie("token", clearCookieOptions);
@@ -312,7 +283,6 @@ userRouter.delete("/me", async (req, res, next) => {
   }
 });
 
-// --- נתיב מוגן (Profile) --- נשאר לתאימות לאחור
 userRouter.get("/profile", (req, res) => {
   res.json({ message: "Access granted!", user: req.user });
 });

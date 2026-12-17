@@ -1,17 +1,3 @@
-// ============================================================
-// /api/play — רמה 0 ומעלה: משחק בפועל (אורח או שחקן רשום)
-//
-//   POST /join          פתוח לכולם. קוד הצטרפות + כינוי → playToken ב-cookie
-//   GET  /me            מצב ההשתתפות שלי (משחק, התקדמות)
-//   GET  /station       התחנה הפעילה שלי
-//   POST /submissions   הגשה לתחנה הפעילה
-//   GET  /submissions   ההגשות שלי בהפעלה הזו
-//   POST /report        דיווח על משחק חריג
-//   POST /leave         יציאה מהמשחק (מחיקת playToken)
-//
-// כל מה שאחרי /join מסונן לפי req.player.participantId / sessionId
-// שמגיעים מה-playToken, אף פעם לא לפי מזהה שהלקוח שולח.
-// ============================================================
 import express from "express";
 import jwt from "jsonwebtoken";
 import { ObjectId } from "mongodb";
@@ -37,13 +23,9 @@ const playCookieOptions = {
   maxAge: PLAY_TOKEN_HOURS * 60 * 60 * 1000,
 };
 
-// ---------- עזרים ----------
-
-// הגבלת קצב לניסיונות הצטרפות (N01): עד 10 ניסיונות ל-IP ב-10 דקות.
-// בזיכרון בלבד; בפריסה עם כמה שרתים צריך Redis או express-rate-limit עם store.
 const JOIN_WINDOW_MS = 10 * 60 * 1000;
 const JOIN_MAX_ATTEMPTS = 10;
-const joinAttempts = new Map(); // ip -> { count, resetAt }
+const joinAttempts = new Map();
 
 function joinRateLimit(req, res, next) {
   const now = Date.now();
@@ -62,7 +44,6 @@ function joinRateLimit(req, res, next) {
   next();
 }
 
-// מרחק בין שתי נקודות במטרים (Haversine)
 function distanceMeters([lng1, lat1], [lng2, lat2]) {
   const R = 6371000;
   const toRad = (d) => (d * Math.PI) / 180;
@@ -78,7 +59,6 @@ function sortedStations(game) {
   return [...(game.stations ?? [])].sort((a, b) => a.order - b.order);
 }
 
-// התחנה הראשונה (לפי order) שעוד לא הושלמה, או null אם סיימתי
 function currentStation(game, participant) {
   const done = new Set(
     (participant.completedStations ?? []).map((c) => String(c.stationId)),
@@ -88,8 +68,6 @@ function currentStation(game, participant) {
   );
 }
 
-// טוען את ההשתתפות, ההפעלה והמשחק של מי שמחזיק ב-playToken.
-// מחזיר null אם משהו מהם כבר לא קיים (למשל המשתתף נמחק).
 async function loadPlayContext(req) {
   const { participantId, sessionId } = req.player;
   if (!ObjectId.isValid(participantId) || !ObjectId.isValid(sessionId)) {
@@ -112,7 +90,6 @@ async function loadPlayContext(req) {
   return { participant, session, game };
 }
 
-// middleware: אחרי requirePlayer, שם ב-req.play את { participant, session, game }
 async function withPlayContext(req, res, next) {
   try {
     const ctx = await loadPlayContext(req);
@@ -128,7 +105,6 @@ async function withPlayContext(req, res, next) {
 }
 
 function publicStation(station) {
-  // לא מחזירים את המיקום המדויק של התחנה, כדי שאי אפשר יהיה "לרמות"
   return {
     stationId: station.stationId,
     order: station.order,
@@ -139,8 +115,6 @@ function publicStation(station) {
   };
 }
 
-// ---------- POST /join — פתוח לכולם ----------
-// body: { joinCode, nickname }
 playRouter.post(
   "/join",
   joinRateLimit,
@@ -181,7 +155,6 @@ playRouter.post(
 
       const userId = req.user ? new ObjectId(req.user.userId) : null;
 
-      // משתמש רשום שכבר הצטרף להפעלה הזו ממשיך מאותה נקודה
       let participant = userId
         ? await participantsCollection.findOne({
             sessionId: session._id,
@@ -194,7 +167,7 @@ playRouter.post(
           sessionId: session._id,
           gameId: game._id,
           ownerId: session.ownerId,
-          userId, // null = אורח
+          userId,
           nickname,
           completedStations: [],
           joinedAt: new Date(),
@@ -232,16 +205,13 @@ playRouter.post(
   },
 );
 
-// ---------- POST /leave — יציאה (תמיד מותר, גם אם הטוקן פג) ----------
 playRouter.post("/leave", (req, res) => {
   res.clearCookie("playToken", { ...playCookieOptions, maxAge: undefined });
   res.json({ message: "יצאת מהמשחק" });
 });
 
-// מכאן והלאה רק מי שהצטרף עם קוד
 playRouter.use(requirePlayer, withPlayContext);
 
-// ---------- GET /me — מצב ההשתתפות שלי ----------
 playRouter.get("/me", (req, res) => {
   const { participant, session, game } = req.play;
   const total = game.stations?.length ?? 0;
@@ -264,7 +234,6 @@ playRouter.get("/me", (req, res) => {
   });
 });
 
-// ---------- GET /station — התחנה הפעילה שלי ----------
 playRouter.get("/station", (req, res) => {
   const { participant, session, game } = req.play;
   if (session.status !== "active") {
@@ -284,8 +253,6 @@ playRouter.get("/station", (req, res) => {
   });
 });
 
-// ---------- POST /submissions — הגשה לתחנה הפעילה ----------
-// body: { stationId, answerText?, location?: { lat, lng }, imageRef? }
 playRouter.post("/submissions", async (req, res, next) => {
   try {
     const { participant, session, game } = req.play;
@@ -297,7 +264,7 @@ playRouter.post("/submissions", async (req, res, next) => {
     if (!station) {
       return res.status(409).json({ message: "כבר סיימת את כל התחנות" });
     }
-    // מותר להגיש רק לתחנה הפעילה, לא לקפוץ קדימה
+
     if (String(req.body.stationId) !== String(station.stationId)) {
       return res.status(400).json({ message: "אפשר להגיש רק לתחנה הפעילה" });
     }
@@ -306,11 +273,10 @@ playRouter.post("/submissions", async (req, res, next) => {
       req.body.answerText != null
         ? String(req.body.answerText).slice(0, 2000)
         : null;
-    // TODO: העלאת תמונה דרך קישור חתום. כאן רק שומרים הפניה שכבר הועלתה.
+
     const imageRef =
       req.body.imageRef != null ? String(req.body.imageRef) : null;
 
-    // בדיקת מיקום מול רדיוס התחנה
     let distanceM = null;
     let inRadius = null;
     const lat = Number(req.body.location?.lat);
@@ -327,16 +293,11 @@ playRouter.post("/submissions", async (req, res, next) => {
       inRadius = distanceM <= (station.radiusM ?? 30);
     }
 
-    // אימות ראשוני:
-    // - מחוץ לרדיוס → נדחה מיד
-    // - משימת מיקום בתוך הרדיוס → מאושר
-    // - שאר המשימות (טקסט/תמונה) → pending, עד שה-AI או היוצר יבדקו
     let status;
     if (inRadius === false) status = "rejected";
     else if (station.taskType === "location" && inRadius === true)
       status = "approved";
-    else if (station.taskType === "location")
-      status = "rejected"; // אין מיקום
+    else if (station.taskType === "location") status = "rejected";
     else status = "pending";
 
     const submission = {
@@ -356,7 +317,6 @@ playRouter.post("/submissions", async (req, res, next) => {
 
     let stationCompleted = false;
     if (status === "approved") {
-      // עדכון אטומי: לא מוסיף את התחנה פעמיים גם אם יש שתי הגשות במקביל
       const upd = await participantsCollection.updateOne(
         {
           _id: participant._id,
@@ -397,12 +357,11 @@ playRouter.post("/submissions", async (req, res, next) => {
   }
 });
 
-// ---------- GET /submissions — ההגשות שלי ----------
 playRouter.get("/submissions", async (req, res, next) => {
   try {
     const list = await submissionsCollection
       .find(
-        { participantId: req.play.participant._id }, // רק שלי
+        { participantId: req.play.participant._id },
         { projection: { ownerId: 0 } },
       )
       .sort({ submittedAt: -1 })
@@ -413,8 +372,6 @@ playRouter.get("/submissions", async (req, res, next) => {
   }
 });
 
-// ---------- POST /report — דיווח על משחק ----------
-// body: { reason }
 playRouter.post("/report", async (req, res, next) => {
   try {
     const reason = String(req.body.reason ?? "").trim();
@@ -425,7 +382,6 @@ playRouter.post("/report", async (req, res, next) => {
     }
     const { participant, session, game } = req.play;
 
-    // דיווח אחד למשתתף על כל משחק
     const result = await reportsCollection.updateOne(
       { gameId: game._id, participantId: participant._id },
       {
