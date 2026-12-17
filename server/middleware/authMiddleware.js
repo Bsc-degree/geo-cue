@@ -1,7 +1,6 @@
 import jwt from "jsonwebtoken";
 import { ObjectId } from "mongodb";
 import db from "../db/connection.js";
-
 const usersCollection = db.collection("users");
 
 async function loadUserFromToken(req) {
@@ -23,15 +22,6 @@ async function loadUserFromToken(req) {
     email: user.email,
     role: user.role ?? "user",
   };
-}
-
-async function optionalAuth(req, res, next) {
-  try {
-    req.user = await loadUserFromToken(req);
-    next();
-  } catch (err) {
-    next(err);
-  }
 }
 
 async function requireAuth(req, res, next) {
@@ -72,13 +62,4 @@ function requireAdmin(req, res, next) {
   next();
 }
 
-function requirePlayer(req, res, next) {
-  try {
-    req.player = jwt.verify(req.cookies?.playToken, process.env.JWT_SECRET);
-    next();
-  } catch {
-    res.status(401).json({ message: "צריך להצטרף עם קוד" });
-  }
-}
-
-export default { requireAuth, optionalAuth, requireAdmin, requirePlayer };
+export default { requireAuth, requireAdmin };

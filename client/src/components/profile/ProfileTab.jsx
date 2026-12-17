@@ -2,31 +2,24 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, formatDate } from "../../api";
 import { useAuth } from "../../context/AuthContext";
-import { Badge, Button, Card, ErrorBox, Field, inputClass, useToast } from "../ui";
+import {
+  Badge,
+  Button,
+  Card,
+  ErrorBox,
+  Field,
+  inputClass,
+  useToast,
+} from "../ui";
 
 export default function ProfileTab() {
   const { user } = useAuth();
   return (
     <div className="grid gap-6 lg:grid-cols-2">
-      {user.gamesCount === 0 && <FirstGameInvite />}
       <DetailsCard />
       <ConsentsCard />
       <PasswordCard />
       <DeleteAccountCard />
-    </div>
-  );
-}
-
-function FirstGameInvite() {
-  return (
-    <div className="lg:col-span-2 rounded-2xl border border-slate-200 bg-gradient-to-l from-amber-50 to-white p-6">
-      <p className="text-lg font-semibold text-slate-900">🧭 עוד לא יצרתם משחק</p>
-      <p className="mt-1 text-sm text-slate-600">
-        כל משתמש רשום יכול ליצור משחק מטמון: לבחור תחנות על המפה, לכתוב משימות ולשתף קוד הצטרפות.
-      </p>
-      <Button className="mt-4" disabled title="עורך המשחקים יגיע בהמשך">
-        צרו את המשחק הראשון שלכם
-      </Button>
     </div>
   );
 }
@@ -58,10 +51,19 @@ function DetailsCard() {
       <form onSubmit={save} className="space-y-4">
         <ErrorBox>{error}</ErrorBox>
         <Field label="שם תצוגה">
-          <input className={inputClass} value={username} onChange={(e) => setUsername(e.target.value)} />
+          <input
+            className={inputClass}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
         </Field>
         <Field label="אימייל" hint="אי אפשר לשנות את האימייל">
-          <input className={`${inputClass} text-right`} dir="ltr" value={user.email} disabled />
+          <input
+            className={`${inputClass} text-right`}
+            dir="ltr"
+            value={user.email}
+            disabled
+          />
         </Field>
         <div className="flex flex-wrap gap-2 text-xs text-slate-500">
           <span>תפקיד:</span>
@@ -70,7 +72,10 @@ function DetailsCard() {
           </Badge>
           <span className="ms-2">הצטרפות: {formatDate(user.createdAt)}</span>
         </div>
-        <Button type="submit" disabled={saving || username.trim() === user.username}>
+        <Button
+          type="submit"
+          disabled={saving || username.trim() === user.username}
+        >
           {saving ? "שומר..." : "שמירה"}
         </Button>
       </form>
@@ -100,8 +105,16 @@ function ConsentsCard() {
   };
 
   const items = [
-    { key: "location", title: "שימוש במיקום", text: "נדרש כדי לאמת שהגעתם לתחנה" },
-    { key: "photos", title: "העלאת תמונות", text: "נדרש למשימות צילום. יוצר המשחק יראה את התמונות" },
+    {
+      key: "location",
+      title: "שימוש במיקום",
+      text: "נדרש כדי לאמת שהגעתם לתחנה",
+    },
+    {
+      key: "photos",
+      title: "העלאת תמונות",
+      text: "נדרש למשימות צילום. יוצר המשחק יראה את התמונות",
+    },
   ];
 
   return (
@@ -110,9 +123,14 @@ function ConsentsCard() {
         {items.map((item) => {
           const on = Boolean(user.consents?.[item.key]);
           return (
-            <li key={item.key} className="flex items-center justify-between gap-4 py-3">
+            <li
+              key={item.key}
+              className="flex items-center justify-between gap-4 py-3"
+            >
               <div>
-                <p className="text-sm font-medium text-slate-800">{item.title}</p>
+                <p className="text-sm font-medium text-slate-800">
+                  {item.title}
+                </p>
                 <p className="text-xs text-slate-500">{item.text}</p>
               </div>
               <button
@@ -142,17 +160,22 @@ function PasswordCard() {
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  const set = (e) => setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const set = (e) =>
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
 
   const save = async (e) => {
     e.preventDefault();
     setError("");
-    if (form.newPassword !== form.confirm) return setError("הסיסמאות החדשות לא תואמות");
+    if (form.newPassword !== form.confirm)
+      return setError("הסיסמאות החדשות לא תואמות");
     setSaving(true);
     try {
       await api("/user/me/password", {
         method: "PATCH",
-        body: { currentPassword: form.currentPassword, newPassword: form.newPassword },
+        body: {
+          currentPassword: form.currentPassword,
+          newPassword: form.newPassword,
+        },
       });
       setForm(empty);
       toast("הסיסמה עודכנה");
@@ -168,13 +191,38 @@ function PasswordCard() {
       <form onSubmit={save} className="space-y-4">
         <ErrorBox>{error}</ErrorBox>
         <Field label="סיסמה נוכחית">
-          <input type="password" name="currentPassword" autoComplete="current-password" required className={inputClass} value={form.currentPassword} onChange={set} />
+          <input
+            type="password"
+            name="currentPassword"
+            autoComplete="current-password"
+            required
+            className={inputClass}
+            value={form.currentPassword}
+            onChange={set}
+          />
         </Field>
         <Field label="סיסמה חדשה" hint="לפחות 6 תווים">
-          <input type="password" name="newPassword" autoComplete="new-password" required minLength={6} className={inputClass} value={form.newPassword} onChange={set} />
+          <input
+            type="password"
+            name="newPassword"
+            autoComplete="new-password"
+            required
+            minLength={6}
+            className={inputClass}
+            value={form.newPassword}
+            onChange={set}
+          />
         </Field>
         <Field label="אימות סיסמה חדשה">
-          <input type="password" name="confirm" autoComplete="new-password" required className={inputClass} value={form.confirm} onChange={set} />
+          <input
+            type="password"
+            name="confirm"
+            autoComplete="new-password"
+            required
+            className={inputClass}
+            value={form.confirm}
+            onChange={set}
+          />
         </Field>
         <Button type="submit" disabled={saving}>
           {saving ? "מעדכן..." : "עדכון סיסמה"}
@@ -209,7 +257,8 @@ function DeleteAccountCard() {
   return (
     <Card title="מחיקת החשבון" className="border-red-200">
       <p className="text-sm text-slate-600">
-        מחיקה סופית של החשבון, ההיסטוריה, ההגשות והמשחקים שיצרתם. אי אפשר לבטל את הפעולה.
+        מחיקה סופית של החשבון, ההיסטוריה, ההגשות והמשחקים שיצרתם. אי אפשר לבטל
+        את הפעולה.
       </p>
       {!open ? (
         <Button variant="danger" className="mt-4" onClick={() => setOpen(true)}>
@@ -219,13 +268,27 @@ function DeleteAccountCard() {
         <form onSubmit={remove} className="mt-4 space-y-3">
           <ErrorBox>{error}</ErrorBox>
           <Field label="הקלידו את הסיסמה לאישור">
-            <input type="password" autoComplete="current-password" required className={inputClass} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              className={inputClass}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
           </Field>
           <div className="flex gap-2">
             <Button type="submit" variant="danger" disabled={busy || !password}>
               {busy ? "מוחק..." : "מחיקה לצמיתות"}
             </Button>
-            <Button variant="secondary" onClick={() => { setOpen(false); setPassword(""); setError(""); }}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setOpen(false);
+                setPassword("");
+                setError("");
+              }}
+            >
               ביטול
             </Button>
           </div>
