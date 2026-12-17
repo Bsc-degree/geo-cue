@@ -83,7 +83,9 @@ function currentStation(game, participant) {
   const done = new Set(
     (participant.completedStations ?? []).map((c) => String(c.stationId)),
   );
-  return sortedStations(game).find((s) => !done.has(String(s.stationId))) ?? null;
+  return (
+    sortedStations(game).find((s) => !done.has(String(s.stationId))) ?? null
+  );
 }
 
 // טוען את ההשתתפות, ההפעלה והמשחק של מי שמחזיק ב-playToken.
@@ -99,7 +101,9 @@ async function loadPlayContext(req) {
   });
   if (!participant) return null;
 
-  const session = await sessionsCollection.findOne({ _id: participant.sessionId });
+  const session = await sessionsCollection.findOne({
+    _id: participant.sessionId,
+  });
   if (!session) return null;
 
   const game = await gamesCollection.findOne({ _id: session.gameId });
@@ -137,75 +141,96 @@ function publicStation(station) {
 
 // ---------- POST /join — פתוח לכולם ----------
 // body: { joinCode, nickname }
-playRouter.post("/join", joinRateLimit, optionalAuth, async (req, res, next) => {
-  try {
-    const joinCode = String(req.body.joinCode ?? "").trim().toUpperCase();
-    const nickname = String(req.body.nickname ?? req.user?.username ?? "").trim();
+playRouter.post(
+  "/join",
+  joinRateLimit,
+  optionalAuth,
+  async (req, res, next) => {
+    try {
+      const joinCode = String(req.body.joinCode ?? "")
+        .trim()
+        .toUpperCase();
+      const nickname = String(
+        req.body.nickname ?? req.user?.username ?? "",
+      ).trim();
 
-    if (!joinCode) {
-      return res.status(400).json({ message: "חסר קוד הצטרפות" });
+      if (!joinCode) {
+        return res.status(400).json({ message: "חסר קוד הצטרפות" });
+      }
+      if (!nickname || nickname.length > 30) {
+        return res.status(400).json({ message: "כינוי חייב להיות 1–30 תווים" });
+      }
+
+      const session = await sessionsCollection.findOne({
+        joinCode,
+        status: "active",
+      });
+      if (!session) {
+        return res
+          .status(404)
+          .json({ message: "קוד לא תקין או שהמשחק לא פעיל" });
+      }
+
+      const game = await gamesCollection.findOne({
+        _id: session.gameId,
+        status: "published",
+      });
+      if (!game) {
+        return res.status(404).json({ message: "המשחק לא זמין" });
+      }
+
+      const userId = req.user ? new ObjectId(req.user.userId) : null;
+
+      // משתמש רשום שכבר הצטרף להפעלה הזו ממשיך מאותה נקודה
+      let participant = userId
+        ? await participantsCollection.findOne({
+            sessionId: session._id,
+            userId,
+          })
+        : null;
+
+      if (!participant) {
+        const doc = {
+          sessionId: session._id,
+          gameId: game._id,
+          ownerId: session.ownerId,
+          userId, // null = אורח
+          nickname,
+          completedStations: [],
+          joinedAt: new Date(),
+        };
+        const result = await participantsCollection.insertOne(doc);
+        participant = { _id: result.insertedId, ...doc };
+      }
+
+      const playToken = jwt.sign(
+        {
+          participantId: participant._id.toString(),
+          sessionId: session._id.toString(),
+        },
+        JWT_SECRET,
+        { expiresIn: `${PLAY_TOKEN_HOURS}h` },
+      );
+      res.cookie("playToken", playToken, playCookieOptions);
+
+      res.status(201).json({
+        message: "הצטרפת למשחק",
+        participant: {
+          participantId: participant._id,
+          nickname: participant.nickname,
+          isGuest: participant.userId === null,
+        },
+        game: {
+          gameId: game._id,
+          title: game.title,
+          description: game.description,
+        },
+      });
+    } catch (err) {
+      next(err);
     }
-    if (!nickname || nickname.length > 30) {
-      return res.status(400).json({ message: "כינוי חייב להיות 1–30 תווים" });
-    }
-
-    const session = await sessionsCollection.findOne({ joinCode, status: "active" });
-    if (!session) {
-      return res.status(404).json({ message: "קוד לא תקין או שהמשחק לא פעיל" });
-    }
-
-    const game = await gamesCollection.findOne({
-      _id: session.gameId,
-      status: "published",
-    });
-    if (!game) {
-      return res.status(404).json({ message: "המשחק לא זמין" });
-    }
-
-    const userId = req.user ? new ObjectId(req.user.userId) : null;
-
-    // משתמש רשום שכבר הצטרף להפעלה הזו ממשיך מאותה נקודה
-    let participant = userId
-      ? await participantsCollection.findOne({ sessionId: session._id, userId })
-      : null;
-
-    if (!participant) {
-      const doc = {
-        sessionId: session._id,
-        gameId: game._id,
-        ownerId: session.ownerId,
-        userId, // null = אורח
-        nickname,
-        completedStations: [],
-        joinedAt: new Date(),
-      };
-      const result = await participantsCollection.insertOne(doc);
-      participant = { _id: result.insertedId, ...doc };
-    }
-
-    const playToken = jwt.sign(
-      {
-        participantId: participant._id.toString(),
-        sessionId: session._id.toString(),
-      },
-      JWT_SECRET,
-      { expiresIn: `${PLAY_TOKEN_HOURS}h` },
-    );
-    res.cookie("playToken", playToken, playCookieOptions);
-
-    res.status(201).json({
-      message: "הצטרפת למשחק",
-      participant: {
-        participantId: participant._id,
-        nickname: participant.nickname,
-        isGuest: participant.userId === null,
-      },
-      game: { gameId: game._id, title: game.title, description: game.description },
-    });
-  } catch (err) {
-    next(err);
-  }
-});
+  },
+);
 
 // ---------- POST /leave — יציאה (תמיד מותר, גם אם הטוקן פג) ----------
 playRouter.post("/leave", (req, res) => {
@@ -230,7 +255,11 @@ playRouter.get("/me", (req, res) => {
       completedStations: participant.completedStations ?? [],
     },
     session: { sessionId: session._id, status: session.status },
-    game: { gameId: game._id, title: game.title, description: game.description },
+    game: {
+      gameId: game._id,
+      title: game.title,
+      description: game.description,
+    },
     progress: { completed, total, finished: total > 0 && completed >= total },
   });
 });
@@ -274,9 +303,12 @@ playRouter.post("/submissions", async (req, res, next) => {
     }
 
     const answerText =
-      req.body.answerText != null ? String(req.body.answerText).slice(0, 2000) : null;
+      req.body.answerText != null
+        ? String(req.body.answerText).slice(0, 2000)
+        : null;
     // TODO: העלאת תמונה דרך קישור חתום. כאן רק שומרים הפניה שכבר הועלתה.
-    const imageRef = req.body.imageRef != null ? String(req.body.imageRef) : null;
+    const imageRef =
+      req.body.imageRef != null ? String(req.body.imageRef) : null;
 
     // בדיקת מיקום מול רדיוס התחנה
     let distanceM = null;
@@ -284,9 +316,14 @@ playRouter.post("/submissions", async (req, res, next) => {
     const lat = Number(req.body.location?.lat);
     const lng = Number(req.body.location?.lng);
     const hasLocation =
-      Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+      Number.isFinite(lat) &&
+      Number.isFinite(lng) &&
+      Math.abs(lat) <= 90 &&
+      Math.abs(lng) <= 180;
     if (hasLocation && station.location?.coordinates) {
-      distanceM = Math.round(distanceMeters([lng, lat], station.location.coordinates));
+      distanceM = Math.round(
+        distanceMeters([lng, lat], station.location.coordinates),
+      );
       inRadius = distanceM <= (station.radiusM ?? 30);
     }
 
@@ -296,8 +333,10 @@ playRouter.post("/submissions", async (req, res, next) => {
     // - שאר המשימות (טקסט/תמונה) → pending, עד שה-AI או היוצר יבדקו
     let status;
     if (inRadius === false) status = "rejected";
-    else if (station.taskType === "location" && inRadius === true) status = "approved";
-    else if (station.taskType === "location") status = "rejected"; // אין מיקום
+    else if (station.taskType === "location" && inRadius === true)
+      status = "approved";
+    else if (station.taskType === "location")
+      status = "rejected"; // אין מיקום
     else status = "pending";
 
     const submission = {
@@ -319,15 +358,28 @@ playRouter.post("/submissions", async (req, res, next) => {
     if (status === "approved") {
       // עדכון אטומי: לא מוסיף את התחנה פעמיים גם אם יש שתי הגשות במקביל
       const upd = await participantsCollection.updateOne(
-        { _id: participant._id, "completedStations.stationId": { $ne: station.stationId } },
-        { $push: { completedStations: { stationId: station.stationId, completedAt: new Date() } } },
+        {
+          _id: participant._id,
+          "completedStations.stationId": { $ne: station.stationId },
+        },
+        {
+          $push: {
+            completedStations: {
+              stationId: station.stationId,
+              completedAt: new Date(),
+            },
+          },
+        },
       );
       stationCompleted = upd.modifiedCount === 1;
     }
 
     const messages = {
       approved: "התחנה הושלמה!",
-      rejected: inRadius === false ? `את/ה רחוק/ה מהתחנה (${distanceM} מ')` : "ההגשה נדחתה",
+      rejected:
+        inRadius === false
+          ? `את/ה רחוק/ה מהתחנה (${distanceM} מ')`
+          : "ההגשה נדחתה",
       pending: "ההגשה התקבלה ונמצאת בבדיקה",
     };
 
@@ -367,7 +419,9 @@ playRouter.post("/report", async (req, res, next) => {
   try {
     const reason = String(req.body.reason ?? "").trim();
     if (!reason || reason.length > 500) {
-      return res.status(400).json({ message: "סיבת הדיווח חייבת להיות 1–500 תווים" });
+      return res
+        .status(400)
+        .json({ message: "סיבת הדיווח חייבת להיות 1–500 תווים" });
     }
     const { participant, session, game } = req.play;
 
