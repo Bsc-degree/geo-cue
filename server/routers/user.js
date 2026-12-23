@@ -8,7 +8,6 @@ const userRouter = express.Router();
 userRouter.use(authMiddleware.requireAuth);
 
 const usersCollection = db.collection("users");
-const gamesCollection = db.collection("games");
 const sessionsCollection = db.collection("sessions");
 const participantsCollection = db.collection("participants");
 const submissionsCollection = db.collection("submissions");
@@ -165,8 +164,6 @@ userRouter.delete("/me", async (req, res, next) => {
   }
 });
 
-userRouter.get("/profile", (req, res) => {
-  res.json({ message: "Access granted!", user: req.user });
-});
+
 
 export default userRouter;

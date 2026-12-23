@@ -2,11 +2,16 @@ import "./App.css";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AuthProvider } from "./context/AuthContext";
 import { ToastProvider } from "./components/ui";
-import { AdminRoute, GuestOnlyRoute, ProtectedRoute } from "./components/RouteGuards";
+import {
+  AdminRoute,
+  GuestOnlyRoute,
+  ProtectedRoute,
+} from "./components/RouteGuards";
 import Layout from "./components/Layout";
 import AuthForm from "./components/AuthForm";
 import ProfilePage from "./pages/ProfilePage";
 import AdminPage from "./pages/AdminPage";
+import HomePage from "./pages/HomePage";
 
 function App() {
   return (
@@ -15,6 +20,7 @@ function App() {
         <ToastProvider>
           <Routes>
             {/* התחברות / הרשמה. מי שכבר מחובר עובר ל-/me */}
+            <Route path="/" element={<HomePage />} />
             <Route element={<GuestOnlyRoute />}>
               <Route path="/login" element={<AuthForm />} />
             </Route>
