@@ -1,7 +1,8 @@
 import { useSearchParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { Badge, Button, Tabs } from "../components/ui";
+import { Badge, EmptyState, Tabs } from "../components/ui";
 import ProfileTab from "../components/profile/ProfileTab";
+import MyGamesList from "../components/home/MyGamesList";
 
 export default function ProfilePage() {
   const { user, isAdmin } = useAuth();
@@ -42,8 +43,17 @@ export default function ProfilePage() {
       />
 
       {active === "profile" && <ProfileTab />}
-      {active === "played" && <PlayedTab />}
-      {active === "created" && <CreatedTab />}
+      {active === "played" && (
+        <EmptyState
+          title="המשחקים ששיחקתי"
+          text="הרשימה עוד לא זמינה, היא תתווסף בהמשך."
+        />
+      )}
+      {active === "created" && (
+        <div dir="ltr">
+          <MyGamesList />
+        </div>
+      )}
     </div>
   );
 }

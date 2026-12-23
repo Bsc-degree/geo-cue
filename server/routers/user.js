@@ -8,6 +8,7 @@ const userRouter = express.Router();
 userRouter.use(authMiddleware.requireAuth);
 
 const usersCollection = db.collection("users");
+const gamesCollection = db.collection("games");
 const sessionsCollection = db.collection("sessions");
 const participantsCollection = db.collection("participants");
 const submissionsCollection = db.collection("submissions");
@@ -163,7 +164,5 @@ userRouter.delete("/me", async (req, res, next) => {
     next(err);
   }
 });
-
-
 
 export default userRouter;

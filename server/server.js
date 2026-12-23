@@ -4,7 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import authRoutes from "./routers/auth.js";
 import userRoutes from "./routers/user.js";
-
+import gamesRoutes from "./routers/game.js";
 import adminRoutes from "./routers/admin.js";
 
 const port = process.env.PORT;
@@ -20,7 +20,7 @@ app.use(express.json());
 
 app.use("/api/auth", authRoutes);
 app.use("/api/user", userRoutes);
-
+app.use("/api/games", gamesRoutes);
 app.use("/api/admin", adminRoutes);
 
 app.use((err, req, res, next) => {

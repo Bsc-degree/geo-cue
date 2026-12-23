@@ -12,6 +12,7 @@ import AuthForm from "./components/AuthForm";
 import ProfilePage from "./pages/ProfilePage";
 import AdminPage from "./pages/AdminPage";
 import HomePage from "./pages/HomePage";
+import EditGamePage from "./pages/EditGamePage";
 
 function App() {
   return (
@@ -19,16 +20,19 @@ function App() {
       <AuthProvider>
         <ToastProvider>
           <Routes>
-            {/* התחברות / הרשמה. מי שכבר מחובר עובר ל-/me */}
-            <Route path="/" element={<HomePage />} />
-            <Route element={<GuestOnlyRoute />}>
-              <Route path="/login" element={<AuthForm />} />
-            </Route>
+            {/* Layout עוטף את כל הדפים, ולכן ה-Navbar מופיע בכולם */}
+            <Route element={<Layout />}>
+              <Route path="/" element={<HomePage />} />
 
-            {/* כל משתמש מחובר */}
-            <Route element={<ProtectedRoute />}>
-              <Route element={<Layout />}>
+              {/* התחברות / הרשמה. מי שכבר מחובר עובר ל-/me */}
+              <Route element={<GuestOnlyRoute />}>
+                <Route path="/login" element={<AuthForm />} />
+              </Route>
+
+              {/* כל משתמש מחובר */}
+              <Route element={<ProtectedRoute />}>
                 <Route path="/me" element={<ProfilePage />} />
+                <Route path="/mygames/:id" element={<EditGamePage />} />
 
                 {/* מנהלים בלבד */}
                 <Route element={<AdminRoute />}>
